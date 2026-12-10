@@ -13,7 +13,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.
 .stat span{font-size:13px;color:var(--mute)}@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 ul.l{list-style:none;margin:0;padding:0;display:grid;gap:8px}ul.l li{background:var(--sunk);border-radius:12px;padding:10px 12px;border-left:4px solid var(--k)}
 .chip{min-height:34px;border-radius:99px;font-weight:400}.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-</style><style>:root{--k:#11806a}.bar{display:grid;grid-template-columns:3em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}.bar i{display:block;height:12px;border-radius:9px;background:var(--k)}.bar div{background:var(--sunk);border-radius:9px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}</style><style>:root{--k:#11806a}.bar{display:grid;grid-template-columns:3em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}.bar i{display:block;height:12px;border-radius:9px;background:var(--k)}.bar div{background:var(--sunk);border-radius:9px}
 .plan{display:grid;grid-template-columns:4em repeat(3,minmax(0,1fr));gap:6px;align-items:center}.plan input{min-height:38px;width:100%;font-size:15px}@media(max-width:600px){.plan{grid-template-columns:3em repeat(3,minmax(0,1fr))}.plan input{font-size:14px;padding:4px}}</style></head><body><main>
 <div><h1>Food &amp; Fitness</h1><p class="sub">Meals, water, workouts and your weekly plan. Saved on this device.</p></div>
 <section class="card"><div class="row"><button id="pv" aria-label="Previous day">‹</button><h2 id="day" style="flex:1;text-align:center"></h2><button id="nx" aria-label="Next day">›</button></div>
