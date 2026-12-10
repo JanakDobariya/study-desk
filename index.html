@@ -135,9 +135,9 @@ button{cursor:pointer}
         <p class="sub" id="cp-step1">The desk makes a new locked <b>index.html</b> with the new details. Then you upload it to GitHub, and only the new name and password open the desk.</p>
         <div id="cp-form">
           <label>New name<input id="cpn" type="text" autocomplete="username" required></label>
-          <label>New password<input id="cpp" type="password" autocomplete="new-password" required minlength="10"></label>
+          <label>New password<input id="cpp" type="password" autocomplete="new-password" required></label>
           <label>New password again<input id="cpp2" type="password" autocomplete="new-password" required></label>
-          <p class="sub">Use at least 10 characters. There is no reset, so pick one you'll remember.</p>
+          <p class="sub">Any length works; longer is harder to guess. There is no reset, so pick one you'll remember.</p>
         </div>
         <ol class="steps" id="cp-done" hidden>
           <li><b>index.html</b> has been downloaded. It's usually in your Downloads folder.</li>
@@ -332,7 +332,7 @@ $("cpf").onsubmit = async (e) => {
   e.preventDefault();
   const name = $("cpn").value.trim(), p1 = $("cpp").value, p2 = $("cpp2").value;
   if (!name) { $("cp-msg").textContent = "Type a name."; return; }
-  if (p1.length < 10) { $("cp-msg").textContent = "Use at least 10 characters."; return; }
+  if (!p1) { $("cp-msg").textContent = "Type a password."; return; }
   if (p1 !== p2) { $("cp-msg").textContent = "The two passwords don't match."; return; }
   if (!bundleText) { $("cp-msg").textContent = "Unlock the desk again first."; return; }
   $("cp-go").disabled = true; $("cp-msg").textContent = ""; $("cp-go").textContent = "Locking…";
