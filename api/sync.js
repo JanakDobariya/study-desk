@@ -1,6 +1,6 @@
 // Stores one encrypted blob per desk. The browser encrypts before sending, so this only sees scrambled text.
 // Who may read/write: whoever knows the token, which comes from the desk password. Storage path = sha256(token).
-import { put, head } from "@vercel/blob";
+import { put, get } from "@vercel/blob";
 import { createHash } from "node:crypto";
 
 const ORIGINS = ["https://janakdobariya.github.io"];
@@ -18,17 +18,16 @@ export default async function handler(req, res) {
   const path = "desk/" + createHash("sha256").update(token).digest("hex") + ".json";
   try {
     if (req.method === "GET") {
-      let meta; try { meta = await head(path); } catch { return res.status(404).json({ error: "none" }); }
-      const r = await fetch(meta.url + "?v=" + Date.now(), { cache: "no-store" });
-      if (!r.ok) return res.status(404).json({ error: "none" });
-      return res.status(200).setHeader("content-type", "application/json").send(await r.text());
+      let r = null; try { r = await get(path, { access: "private" }); } catch { r = null; }
+      if (!r || r.statusCode !== 200 || !r.stream) return res.status(404).json({ error: "none" });
+      return res.status(200).setHeader("content-type", "application/json").send(await new Response(r.stream).text());
     }
     if (req.method === "PUT") {
       const body = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
       if (!body || body.length > MAX) return res.status(413).json({ error: "too big" });
       const j = JSON.parse(body);
       if (typeof j.t !== "number" || typeof j.iv !== "string" || typeof j.data !== "string") return res.status(400).json({ error: "bad body" });
-      await put(path, body, { access: "public", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", cacheControlMaxAge: 60 });
+      await put(path, body, { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", cacheControlMaxAge: 60 });
       return res.status(200).json({ ok: true, t: j.t });
     }
     res.status(405).end();
