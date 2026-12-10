@@ -122,8 +122,8 @@ button{cursor:pointer}
   <section class="home" id="home">
     <div class="hello"><h1 id="greet">Hallo</h1><p id="today"></p></div>
     <div class="grid" id="cards"></div>
-    <div class="foot">
-      <span>Your progress and calendar are saved on this device only.</span>
+    <div class="foot"><span id="syncst">Sync…</span>
+      <span>Encrypted with your password and synced across your devices.</span>
       <button class="btn" id="bk-save">Download backup</button>
       <label class="btn" style="cursor:pointer">Restore backup<input type="file" id="bk-load" accept="application/json,.json" hidden></label>
       <span id="bk-msg" role="status"></span>
@@ -170,7 +170,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const sess = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, del(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const KEY = "study-desk:key", WHO = "study-desk:name";
-const b64 = { to: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))), from: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) };
+const b64 = { to: (buf) => { const u = new Uint8Array(buf); let r = ""; for (let i = 0; i < u.length; i += 32768) r += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(r); }, from: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) };
 const P = JSON.parse($("payload").textContent);
 
 async function deriveKey(name, pass) {
@@ -189,7 +189,7 @@ async function unlockWith(key, name, remember) {
   const raw = b64.to(await crypto.subtle.exportKey("raw", key));
   (remember ? store : sess).set(KEY, raw); (remember ? store : sess).set(WHO, name);
   for (const a of AREAS) if (a.src) urls[a.id] = a.src; else if (bundle[a.id]) { let h = bundle[a.id]; if (a.id === "german") h = h.includes("</head>") ? h.replace("</head>", EMBED + "</head>") : EMBED + h; urls[a.id] = URL.createObjectURL(new Blob([h], { type: "text/html" })); }
-  who = name; start();
+  who = name; start(); syncInit(raw);
 }
 async function tryStored() {
   const raw = sess.get(KEY) || store.get(KEY);
@@ -207,7 +207,7 @@ $("lockf").addEventListener("submit", async (e) => {
   catch { $("lerr").textContent = "That name and password don't open this desk."; $("lpass").select(); }
   $("lgo").disabled = false; $("lgo").textContent = "Unlock";
 });
-$("lockbtn").addEventListener("click", () => { store.del(KEY); sess.del(KEY); location.hash = ""; location.reload(); });
+$("lockbtn").addEventListener("click", async () => { try { await syncPush(true); } catch {} store.del(KEY); sess.del(KEY); location.hash = ""; location.reload(); });
 
 /* ---------- desk ---------- */
 function start() {
@@ -332,7 +332,50 @@ function renderHome() {
 }
 
 /* ---------- backup ---------- */
-const KEYS = ["langsam-deutsch:v1", "mycal-events-v1", "study-desk:links", "desk-career-v1", "desk-fit-v1"];
+const KEYS = ["langsam-deutsch:v1", "mycal-events-v1", "mycal-hidden", "study-desk:links", "desk-career-v1", "desk-fit-v1"];
+/* ---------- cloud sync (Vercel): data is encrypted here with the desk key before it leaves the browser ---------- */
+const SYNC_URL = /\.vercel\.app$/.test(location.hostname) ? "/api/sync" : "https://study-desk-five-murex.vercel.app/api/sync";
+const SY = { key: null, tok: "", busy: false, last: 0 };
+const snap = () => { const d = {}; for (const k of KEYS) { const v = store.get(k); if (v != null) d[k] = v; } return JSON.stringify(d); };
+async function hashHex(s) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+function syncNote(t) { const el = $("syncst"); if (el) el.textContent = t; }
+async function syncInit(raw) {
+  try {
+    SY.key = await crypto.subtle.importKey("raw", b64.from(raw), "AES-GCM", false, ["encrypt", "decrypt"]);
+    SY.tok = await hashHex("study-desk-sync\u0000" + raw);
+    await syncPull(true);
+    setInterval(() => syncPush(false), 60000);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) syncPush(true); else syncPull(false); });
+  } catch (e) { syncNote("Sync off"); }
+}
+function dirty() { return snap() !== (store.get("study-desk:sync-snap") || ""); }
+async function syncPull(first) {
+  const r = await fetch(SYNC_URL, { headers: { "x-desk-token": SY.tok }, cache: "no-store" });
+  if (r.status === 404) { if (snap() !== "{}") await syncPush(true, true); return; }
+  if (!r.ok) throw new Error("pull " + r.status);
+  const j = await r.json(), mine = +(store.get("study-desk:sync-t") || 0);
+  if (j.t <= mine) { syncNote("Synced"); return; }
+  if (dirty() && !first) { await syncPush(true, true); return; } // local edits win if made after last sync
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64.from(j.iv) }, SY.key, b64.from(j.data));
+  const d = JSON.parse(new TextDecoder().decode(plain));
+  for (const k of KEYS) if (typeof d[k] === "string") store.set(k, d[k]);
+  store.set("study-desk:sync-t", String(j.t)); store.set("study-desk:sync-snap", snap());
+  syncNote("Synced");
+  for (const f of document.querySelectorAll("iframe.frame")) f.remove();   // reload areas with fresh data
+  if (typeof route === "function") route();
+}
+async function syncPush(now, force) {
+  if (!SY.key || SY.busy || (!force && !dirty())) return;
+  if (!now && Date.now() - SY.last < 180000) return;   // at most every 3 min while working
+  SY.busy = true;
+  try {
+    const s = snap(), iv = crypto.getRandomValues(new Uint8Array(12)), t = Date.now();
+    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, SY.key, new TextEncoder().encode(s));
+    const r = await fetch(SYNC_URL, { method: "PUT", keepalive: s.length < 60000, headers: { "x-desk-token": SY.tok, "content-type": "application/json" }, body: JSON.stringify({ t, iv: b64.to(iv), data: b64.to(data) }) });
+    if (!r.ok) throw new Error("push " + r.status);
+    store.set("study-desk:sync-t", String(t)); store.set("study-desk:sync-snap", s); SY.last = Date.now(); syncNote("Synced");
+  } catch (e) { syncNote("Sync failed — will retry"); } finally { SY.busy = false; }
+}
 $("bk-save").onclick = () => {
   const data = {}; for (const k of KEYS) { const v = store.get(k); if (v != null) data[k] = v; }
   const a = document.createElement("a");
