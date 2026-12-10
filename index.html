@@ -157,7 +157,7 @@ button{cursor:pointer}
 <script>
 {
 /* Areas of the desk. To add one later: put its page in apps/, add one line to desk.json, rebuild and lock again. */
-const AREAS = [{"id":"german","name":"German","color":"#1b5cc2","about":"Netzwerk neu A1 + A2 vocabulary","count":3318},{"id":"calendar","name":"Calendar","color":"#11806a","about":"Uni, job applications, German, personal, shifts"}];
+const AREAS = [{"id":"german","name":"German","color":"#1b5cc2","about":"Netzwerk neu A1 + A2 vocabulary","count":3318},{"id":"calendar","name":"Calendar","color":"#11806a","about":"Uni, job applications, German, personal, shifts"},{"id":"career","name":"Career","color":"#c8701c","about":"Applications, next steps, skills","src":"apps/career.html"},{"id":"fitness","name":"Food & Fitness","color":"#7446c2","about":"Meals, water, workouts, weekly plan","src":"apps/fitness.html"}];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
@@ -181,7 +181,7 @@ async function unlockWith(key, name, remember) {
   const bundle = await open(key);
   const raw = b64.to(await crypto.subtle.exportKey("raw", key));
   (remember ? store : sess).set(KEY, raw); (remember ? store : sess).set(WHO, name);
-  for (const a of AREAS) if (bundle[a.id]) urls[a.id] = URL.createObjectURL(new Blob([bundle[a.id]], { type: "text/html" }));
+  for (const a of AREAS) if (a.src) urls[a.id] = a.src; else if (bundle[a.id]) urls[a.id] = URL.createObjectURL(new Blob([bundle[a.id]], { type: "text/html" }));
   who = name; start();
 }
 async function tryStored() {
@@ -285,6 +285,24 @@ function renderHome() {
         <div class="meter" role="img" aria-label="${g.mastery}% mastered"><div style="width:${g.mastery}%"></div></div>
         <div class="stats"><div class="stat"><b>${g.studied}</b><span>studied</span></div><div class="stat"><b>${g.known}</b><span>known</span></div><div class="stat"><b>${g.practice}</b><span>need practice</span></div><div class="stat"><b>${Math.max(0, g.total - g.studied)}</b><span>not started</span></div></div>
         <div class="acts"><button class="btn pri" data-open="german" data-sub="learn">Continue learning</button><button class="btn" data-open="german" data-sub="flashcards">Flashcards</button><button class="btn" data-open="german" data-sub="articles">der · die · das</button></div></section>`);
+    } else if (a.id === "career") {
+      let c = {}; try { c = JSON.parse(store.get("desk-career-v1") || "{}"); } catch {}
+      const apps = c.apps || [], act = apps.filter((x) => ["Applied", "Interview"].includes(x.st)), t = ymd(new Date());
+      const next = apps.filter((x) => x.nd && x.nd >= t && x.st !== "Rejected").sort((x, y) => x.nd.localeCompare(y.nd))[0];
+      cards.push(`<section class="card" style="--k:${a.color}"><h2><i></i>Career</h2>
+        <div class="stats"><div class="stat"><b>${act.length}</b><span>active applications</span></div><div class="stat"><b>${apps.filter((x) => x.st === "Interview").length}</b><span>interviews</span></div><div class="stat"><b>${apps.filter((x) => x.st === "Offer").length}</b><span>offers</span></div><div class="stat"><b>${(c.goals || []).length}</b><span>skill goals</span></div></div>
+        <p class="sub">${next ? `Next: ${esc(next.nx || "step")} · ${esc(next.co)} on ${esc(next.nd)}` : "No upcoming steps."}</p>
+        <div class="acts"><button class="btn pri" data-open="career">Open career</button></div></section>`);
+    } else if (a.id === "fitness") {
+      let f = {}; try { f = JSON.parse(store.get("desk-fit-v1") || "{}"); } catch {}
+      const log = f.log || {}, d0 = new Date(); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7)); let mins = 0, sessions = 0;
+      for (let i = 0; i < 7; i++) { const x = new Date(d0); x.setDate(d0.getDate() + i); const g = log[ymd(x)]; if (g) { sessions += g.w.length; mins += g.w.reduce((s, w) => s + (+w.m || 0), 0); } }
+      const td = log[ymd(new Date())] || { water: 0 }, goal = f.goal || 150, day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][(new Date().getDay() + 6) % 7], plan = (f.plan || {})[day] || {};
+      cards.push(`<section class="card" style="--k:${a.color}"><h2><i></i>Food &amp; Fitness</h2>
+        <p class="sub">This week: ${mins} of ${goal} min · ${sessions} workouts · water today ${td.water || 0}/${f.wg || 8}</p>
+        <div class="meter"><div style="width:${Math.min(100, (100 * mins) / goal)}%"></div></div>
+        <p class="sub">Today's plan: ${esc(plan.w || "no workout planned")}${plan.d ? " · dinner: " + esc(plan.d) : ""}</p>
+        <div class="acts"><button class="btn pri" data-open="fitness">Open food &amp; fitness</button></div></section>`);
     } else {
       cards.push(`<section class="card third" style="--k:${a.color}"><h2><i></i>${esc(a.name)}</h2><p class="sub">${esc(a.about || "")}</p><div class="acts"><button class="btn pri" data-open="${esc(a.id)}">Open</button></div></section>`);
     }
@@ -299,7 +317,7 @@ function renderHome() {
 }
 
 /* ---------- backup ---------- */
-const KEYS = ["langsam-deutsch:v1", "mycal-events-v1", "study-desk:links"];
+const KEYS = ["langsam-deutsch:v1", "mycal-events-v1", "study-desk:links", "desk-career-v1", "desk-fit-v1"];
 $("bk-save").onclick = () => {
   const data = {}; for (const k of KEYS) { const v = store.get(k); if (v != null) data[k] = v; }
   const a = document.createElement("a");
