@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Career</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Literata:opsz,wght@7..72,600&display=swap">
+<link rel="stylesheet" href="_base.css"></head><body><main>
+<div><h1>Career</h1><p class="sub">Applications, next steps and skills. Saved on this device.</p></div>
+<div class="stats" id="stats"></div>
+<section class="card"><div class="row"><h2 style="margin-right:auto">Applications</h2><input id="q" type="search" placeholder="Search"><button class="pri" id="new">+ Add</button></div>
+<div class="row" id="chips"></div><ul class="l" id="list"></ul></section>
+<form class="card" id="f" hidden><h2 id="ft">New application</h2>
+<div class="row"><input id="co" placeholder="Company" required><input id="ro" placeholder="Role (e.g. Werkstudent Data Science)" required></div>
+<div class="row"><input id="lo" placeholder="City / remote"><input id="li" type="url" placeholder="Job link"><select id="st"></select><label class="sub">Applied <input id="ad" type="date"></label></div>
+<div class="row"><input id="nx" placeholder="Next step (e.g. interview, follow-up)"><label class="sub">on <input id="nd" type="date"></label><input id="nt" type="time"></div>
+<textarea id="no" placeholder="Notes"></textarea><div class="row"><button class="pri">Save</button><button type="button" id="fx">Cancel</button></div></form>
+<section class="card"><div class="row"><h2 style="margin-right:auto">Skills &amp; goals</h2><button id="addg">+ Goal</button></div><ul class="l" id="goals"></ul></section>
+</main><script>
+{const K="desk-career-v1",ST=["Wishlist","Applied","Interview","Offer","Rejected"],$=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let D;try{D=JSON.parse(localStorage.getItem(K))}catch{}D=D||{apps:[],goals:[],target:5};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch{}render()};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+let filt="all",edit=null;$("st").innerHTML=ST.map(s=>`<option>${s}</option>`).join("");
+function weekStart(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10)}
+function render(){const a=D.apps,ws=weekStart(),wk=a.filter(x=>x.ad&&x.ad>=ws).length;
+$("stats").innerHTML=[["Active",a.filter(x=>!["Rejected","Offer"].includes(x.st)&&x.st!=="Wishlist").length],["Interviews",a.filter(x=>x.st==="Interview").length],[`Applied this week / goal`,`${wk}/<span contenteditable id="tg">${D.target}</span>`],["Offers",a.filter(x=>x.st==="Offer").length]].map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+$("tg").onblur=e=>{const n=parseInt(e.target.textContent);if(n>0){D.target=n;save()}};
+$("chips").innerHTML=["all",...ST].map(s=>`<button class="chip" aria-pressed="${filt===s}" data-s="${s}">${s==="all"?"All":s} (${s==="all"?a.length:a.filter(x=>x.st===s).length})</button>`).join("");
+const q=$("q").value.toLowerCase(),rows=a.filter(x=>(filt==="all"||x.st===filt)&&(!q||(x.co+" "+x.ro+" "+x.no).toLowerCase().includes(q))).sort((x,y)=>(x.nd||"9").localeCompare(y.nd||"9"));
+$("list").innerHTML=rows.length?rows.map(x=>`<li><div class="row"><b style="margin-right:auto">${esc(x.co)} · ${esc(x.ro)}</b><select data-st="${x.id}">${ST.map(s=>`<option${s===x.st?" selected":""}>${s}</option>`).join("")}</select></div>
+<p class="sub">${esc(x.lo||"")}${x.ad?" · applied "+x.ad:""}${x.li?` · <a href="${esc(x.li)}" target="_blank" rel="noopener">job link</a>`:""}</p>
+${x.nx?`<p style="margin:0">Next: <b>${esc(x.nx)}</b>${x.nd?" on "+x.nd+(x.nt?" "+x.nt:""):""}</p>`:""}${x.no?`<p class="sub">${esc(x.no)}</p>`:""}
+<div class="row">${x.nd?`<button class="x" data-cal="${x.id}">Add to calendar</button>`:""}<button class="x" data-ed="${x.id}">Edit</button><button class="x" data-del="${x.id}">Delete</button></div></li>`).join(""):`<p class="sub">No applications here yet.</p>`;
+$("goals").innerHTML=D.goals.length?D.goals.map((g,i)=>`<li><div class="row"><b style="margin-right:auto">${esc(g.t)}</b><span>${g.p}%</span><button class="x" data-gd="${i}">Remove</button></div><input type="range" min="0" max="100" step="5" value="${g.p}" data-gp="${i}" style="width:100%;padding:0"></li>`).join(""):`<p class="sub">Add skills you're building, e.g. "German B1", "PyTorch", "SQL".</p>`}
+function open(x){edit=x||null;$("f").hidden=false;$("ft").textContent=x?"Edit application":"New application";
+for(const k of["co","ro","lo","li","ad","nx","nd","nt","no"])$(k).value=x?.[k]||"";$("st").value=x?.st||"Applied";if(!x)$("ad").value=today();$("co").focus()}
+$("new").onclick=()=>open();$("fx").onclick=()=>$("f").hidden=true;$("q").oninput=render;
+$("f").onsubmit=e=>{e.preventDefault();const x=edit||{id:"a"+Date.now().toString(36)};for(const k of["co","ro","lo","li","ad","nx","nd","nt","no"])x[k]=$(k).value.trim();x.st=$("st").value;if(!edit)D.apps.push(x);$("f").hidden=true;save()};
+document.body.addEventListener("click",e=>{const t=e.target,d=t.dataset;
+if(d.s){filt=d.s;render()}else if(d.ed)open(D.apps.find(x=>x.id===d.ed));else if(d.del){if(t.textContent==="Sure?"){D.apps=D.apps.filter(x=>x.id!==d.del);save()}else t.textContent="Sure?"}
+else if(d.cal){const x=D.apps.find(y=>y.id===d.cal);let ev=[];try{ev=JSON.parse(localStorage.getItem("mycal-events-v1")||"[]")}catch{}
+const id="car-"+x.id;ev=ev.filter(y=>y.id!==id);ev.push({id,title:(x.nx||"Next step")+": "+x.co,cat:"jobs",date:x.nd,allDay:!x.nt,start:x.nt||"",end:"",repeat:"none",until:"",notes:x.ro,done:false});
+localStorage.setItem("mycal-events-v1",JSON.stringify(ev));t.textContent="Added ✓"}
+else if(d.gd){D.goals.splice(+d.gd,1);save()}});
+document.body.addEventListener("change",e=>{const d=e.target.dataset;if(d.st){D.apps.find(x=>x.id===d.st).st=e.target.value;save()}if(d.gp){D.goals[+d.gp].p=+e.target.value;save()}});
+$("addg").onclick=()=>{const li=document.createElement("li");li.innerHTML=`<div class="row"><input placeholder="Skill or goal" style="flex:1"><button class="pri x">Add</button></div>`;$("goals").prepend(li);const i=li.querySelector("input");i.focus();
+li.querySelector("button").onclick=()=>{if(i.value.trim()){D.goals.push({t:i.value.trim(),p:0});save()}}};render()}
+</script></body></html>

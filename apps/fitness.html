@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Food &amp; Fitness</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Literata:opsz,wght@7..72,600&display=swap">
+<link rel="stylesheet" href="_base.css"><style>:root{--k:#11806a}.bar{display:grid;grid-template-columns:3em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}.bar i{display:block;height:12px;border-radius:9px;background:var(--k)}.bar div{background:var(--sunk);border-radius:9px}
+.plan{display:grid;grid-template-columns:4em repeat(3,minmax(0,1fr));gap:6px;align-items:center}.plan input{min-height:38px;width:100%;font-size:15px}@media(max-width:600px){.plan{grid-template-columns:3em repeat(3,minmax(0,1fr))}.plan input{font-size:14px;padding:4px}}</style></head><body><main>
+<div><h1>Food &amp; Fitness</h1><p class="sub">Meals, water, workouts and your weekly plan. Saved on this device.</p></div>
+<section class="card"><div class="row"><button id="pv" aria-label="Previous day">‹</button><h2 id="day" style="flex:1;text-align:center"></h2><button id="nx" aria-label="Next day">›</button></div>
+<div class="row"><b>Water</b><button id="wm">−</button><span id="wv" style="font-size:22px;font-weight:700"></span><button id="wp">+</button><span class="sub">glasses (goal <span contenteditable id="wg"></span>)</span><span style="margin-left:auto"></span><label class="sub">Sleep <input id="sl" type="number" min="0" max="14" step="0.5" style="width:5em"> h</label></div>
+<div class="row" id="meals"></div>
+<div class="row"><b>Workouts</b><select id="wt"><option>Gym</option><option>Run</option><option>Walk</option><option>Cycling</option><option>Football</option><option>Yoga</option><option>Other</option></select><input id="wn" type="number" min="5" step="5" placeholder="min" style="width:6em"><button class="pri" id="wa">Add</button></div><ul class="l" id="wl"></ul></section>
+<section class="card"><div class="row"><h2 style="margin-right:auto">This week</h2><span class="sub" id="wsum"></span></div><div id="bars" style="display:grid;gap:6px"></div></section>
+<section class="card"><h2>Weekly plan</h2><p class="sub">Plan your workouts and main meals for each weekday.</p><div class="plan" id="plan"></div></section>
+<section class="card"><div class="row"><h2 style="margin-right:auto">Shopping list</h2><input id="si" placeholder="Add item"><button id="sa">Add</button><button id="sc">Clear ticked</button></div><ul class="l" id="sh"></ul></section>
+</main><script>
+{const K="desk-fit-v1",$=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let D;try{D=JSON.parse(localStorage.getItem(K))}catch{}D=D||{log:{},plan:{},shop:[],wg:8,goal:150};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch{}};
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+let cur=new Date();const L=()=>D.log[ymd(cur)]||(D.log[ymd(cur)]={water:0,meals:{},w:[],sleep:""});
+const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+function render(){const l=L(),t=ymd(new Date());$("day").textContent=ymd(cur)===t?"Today":cur.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
+$("wv").textContent=l.water;$("wg").textContent=D.wg;$("sl").value=l.sleep;
+$("meals").innerHTML=[["b","Breakfast"],["l","Lunch"],["d","Dinner"],["s","Snacks"]].map(([k,n])=>`<input data-m="${k}" placeholder="${n}" value="${esc(l.meals[k]||"")}" style="flex:1 1 200px">`).join("");
+$("wl").innerHTML=l.w.map((w,i)=>`<li class="row"><b style="margin-right:auto">${esc(w.t)}</b>${w.m} min<button class="x" data-wd="${i}">Remove</button></li>`).join("")||`<p class="sub">No workout logged.</p>`;
+const m=new Date(cur);m.setDate(m.getDate()-((m.getDay()+6)%7));let tot=0,max=60;const ws=DAYS.map((d,i)=>{const x=new Date(m);x.setDate(m.getDate()+i);const g=D.log[ymd(x)]||{w:[],water:0};const mins=g.w.reduce((a,b)=>a+(+b.m||0),0);tot+=mins;max=Math.max(max,mins);return[d,mins,g.water]});
+$("bars").innerHTML=ws.map(([d,mins,w])=>`<div class="bar"><span>${d}</span><div><i style="width:${100*mins/max}%"></i></div><span>${mins} min · ${w} gl</span></div>`).join("");
+$("wsum").innerHTML=`${tot} of <span contenteditable id="gl">${D.goal}</span> min`;$("gl").onblur=e=>{const n=parseInt(e.target.textContent);if(n>0){D.goal=n;save()}};
+$("plan").innerHTML=`<span></span><b class="sub">Workout</b><b class="sub">Lunch</b><b class="sub">Dinner</b>`+DAYS.map(d=>`<b>${d}</b>`+["w","l","d"].map(k=>`<input data-p="${d}.${k}" value="${esc((D.plan[d]||{})[k]||"")}">`).join("")).join("");
+$("sh").innerHTML=D.shop.map((s,i)=>`<li class="row"><label style="flex:1;display:flex;gap:8px;align-items:center${s.d?";text-decoration:line-through;opacity:.6":""}"><input type="checkbox" data-sd="${i}"${s.d?" checked":""} style="min-height:auto">${esc(s.t)}</label></li>`).join("")||`<p class="sub">Empty.</p>`}
+$("pv").onclick=()=>{cur.setDate(cur.getDate()-1);render()};$("nx").onclick=()=>{cur.setDate(cur.getDate()+1);render()};
+$("wp").onclick=()=>{L().water++;save();render()};$("wm").onclick=()=>{L().water=Math.max(0,L().water-1);save();render()};
+$("wg").onblur=e=>{const n=parseInt(e.target.textContent);if(n>0){D.wg=n;save()}};$("sl").onchange=e=>{L().sleep=e.target.value;save()};
+$("wa").onclick=()=>{const m=+$("wn").value;if(m>0){L().w.push({t:$("wt").value,m});$("wn").value="";save();render()}};
+$("sa").onclick=()=>{const t=$("si").value.trim();if(t){D.shop.push({t,d:false});$("si").value="";save();render()}};$("si").onkeydown=e=>{if(e.key==="Enter")$("sa").click()};
+$("sc").onclick=()=>{D.shop=D.shop.filter(s=>!s.d);save();render()};
+document.body.addEventListener("input",e=>{const d=e.target.dataset;if(d.m){L().meals[d.m]=e.target.value;save()}if(d.p){const[a,k]=d.p.split(".");(D.plan[a]=D.plan[a]||{})[k]=e.target.value;save()}});
+document.body.addEventListener("click",e=>{const d=e.target.dataset;if(d.wd){L().w.splice(+d.wd,1);save();render()}});
+document.body.addEventListener("change",e=>{const d=e.target.dataset;if(d.sd){D.shop[+d.sd].d=e.target.checked;save();render()}});render()}
+</script></body></html>
