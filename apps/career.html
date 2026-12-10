@@ -1,6 +1,19 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Career</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Literata:opsz,wght@7..72,600&display=swap">
-<link rel="stylesheet" href="_base.css"></head><body><main>
+<style>:root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#101216);--card:light-dark(#fff,#191c22);--sunk:light-dark(#eceee9,#22262e);--ink:light-dark(#16181d,#eceef2);--mute:light-dark(#555b66,#a7adba);--line:light-dark(#dcdfd8,#2e333d);--k:#c8701c}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+h1,h2{font-family:Literata,Georgia,serif;margin:0;line-height:1.1}h1{font-size:clamp(28px,4vw,40px)}h2{font-size:22px}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 60px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sub{color:var(--mute);font-size:14px;margin:0}
+input,select,textarea{font:inherit;font-size:16px;color:inherit;min-height:42px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
+textarea{min-height:60px;width:100%}button{font:inherit;cursor:pointer;min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;font-weight:700}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.x{min-height:34px;padding:0 10px;font-weight:400}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.stat{background:var(--sunk);border-radius:12px;padding:10px}.stat b{display:block;font-size:26px}
+.stat span{font-size:13px;color:var(--mute)}@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ul.l{list-style:none;margin:0;padding:0;display:grid;gap:8px}ul.l li{background:var(--sunk);border-radius:12px;padding:10px 12px;border-left:4px solid var(--k)}
+.chip{min-height:34px;border-radius:99px;font-weight:400}.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style></head><body><main>
 <div><h1>Career</h1><p class="sub">Applications, next steps and skills. Saved on this device.</p></div>
 <div class="stats" id="stats"></div>
 <section class="card"><div class="row"><h2 style="margin-right:auto">Applications</h2><input id="q" type="search" placeholder="Search"><button class="pri" id="new">+ Add</button></div>
