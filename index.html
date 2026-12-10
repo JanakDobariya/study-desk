@@ -110,6 +110,14 @@ button{cursor:pointer}
 .empty{color:var(--mute);margin:0}
 .foot{margin-top:28px;color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .foot .btn{min-height:40px;font-size:15px}
+.ovl{position:fixed;inset:0;z-index:20;background:rgba(10,12,18,.5);display:grid;place-items:center;padding:16px}
+.dlg{width:min(460px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);border-radius:20px;padding:24px;display:grid;gap:12px}
+.dlg h2{font-size:26px}
+.dlg label{display:grid;gap:6px;font-weight:700;font-size:15px;margin-bottom:8px}
+.dlg input{min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);font-size:16px}
+.dlg .err{color:var(--bad);font-weight:700;margin:0;min-height:1.4em}
+.steps{margin:0;padding-left:1.2em;display:grid;gap:10px}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px}
 </style>
   <section class="home" id="home">
     <div class="hello"><h1 id="greet">Hallo</h1><p id="today"></p></div>
@@ -119,6 +127,27 @@ button{cursor:pointer}
       <button class="btn" id="bk-save">Download backup</button>
       <label class="btn" style="cursor:pointer">Restore backup<input type="file" id="bk-load" accept="application/json,.json" hidden></label>
       <span id="bk-msg" role="status"></span>
+      <button class="btn" id="cp-open">Change name or password</button>
+    </div>
+    <div class="ovl" id="cp" hidden>
+      <form class="dlg" id="cpf" autocomplete="off">
+        <h2>Change name or password</h2>
+        <p class="sub" id="cp-step1">The desk makes a new locked <b>index.html</b> with the new details. Then you upload it to GitHub, and only the new name and password open the desk.</p>
+        <div id="cp-form">
+          <label>New name<input id="cpn" type="text" autocomplete="username" required></label>
+          <label>New password<input id="cpp" type="password" autocomplete="new-password" required minlength="10"></label>
+          <label>New password again<input id="cpp2" type="password" autocomplete="new-password" required></label>
+          <p class="sub">Use at least 10 characters. There is no reset, so pick one you'll remember.</p>
+        </div>
+        <ol class="steps" id="cp-done" hidden>
+          <li><b>index.html</b> has been downloaded. It's usually in your Downloads folder.</li>
+          <li><a id="cp-up" class="btn pri" target="_blank" rel="noopener">Open GitHub upload page</a></li>
+          <li>Drag the new <b>index.html</b> onto that page and click <b>Commit changes</b>.</li>
+          <li>About a minute later, the new name and password work. The old ones stop working.</li>
+        </ol>
+        <p class="err" id="cp-msg" role="alert"></p>
+        <div class="acts"><button type="button" class="btn" id="cp-x">Close</button><button class="btn pri" id="cp-go">Make new locked file</button></div>
+      </form>
     </div>
   </section>
   <div id="frames"></div>
@@ -144,9 +173,10 @@ async function deriveKey(name, pass) {
 async function open(key) {
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64.from(P.iv) }, key, b64.from(P.data));
   const text = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  bundleText = text;
   return JSON.parse(text);
 }
-let urls = {}, who = "";
+let urls = {}, who = "", bundleText = "";
 async function unlockWith(key, name, remember) {
   const bundle = await open(key);
   const raw = b64.to(await crypto.subtle.exportKey("raw", key));
@@ -286,6 +316,43 @@ $("bk-load").onchange = async (e) => {
     $("frames").innerHTML = ""; renderHome(); $("bk-msg").textContent = "Backup restored from " + (j.saved || "file").slice(0, 10) + ".";
   } catch { $("bk-msg").textContent = "That file isn't a Study Desk backup."; }
   e.target.value = "";
+};
+
+/* ---------- change name or password: re-lock in this browser, download, upload to GitHub ---------- */
+const b64big = (buf) => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
+function uploadUrl() {
+  const user = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "";
+  const repo = location.pathname.split("/").filter(Boolean)[0] || "";
+  return user && repo ? `https://github.com/${user}/${repo}/upload/main` : "https://github.com";
+}
+$("cp-open").onclick = () => { $("cp").hidden = false; $("cp-form").hidden = false; $("cp-done").hidden = true; $("cp-go").hidden = false; $("cp-msg").textContent = ""; $("cpn").value = who; setTimeout(() => $("cpp").focus(), 30); };
+$("cp-x").onclick = () => { $("cp").hidden = true; $("cpp").value = $("cpp2").value = ""; };
+$("cp").addEventListener("keydown", (e) => { if (e.key === "Escape") $("cp-x").click(); });
+$("cpf").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("cpn").value.trim(), p1 = $("cpp").value, p2 = $("cpp2").value;
+  if (!name) { $("cp-msg").textContent = "Type a name."; return; }
+  if (p1.length < 10) { $("cp-msg").textContent = "Use at least 10 characters."; return; }
+  if (p1 !== p2) { $("cp-msg").textContent = "The two passwords don't match."; return; }
+  if (!bundleText) { $("cp-msg").textContent = "Unlock the desk again first."; return; }
+  $("cp-go").disabled = true; $("cp-msg").textContent = ""; $("cp-go").textContent = "Locking…";
+  try {
+    const iter = 600000, salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const mat = await crypto.subtle.importKey("raw", new TextEncoder().encode(name.toLowerCase() + "\u0000" + p1), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, mat, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+    const gz = await new Response(new Blob([bundleText]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, gz);
+    const payload = JSON.stringify({ v: 1, iter, salt: b64big(salt), iv: b64big(iv), data: b64big(data) });
+    const page = await (await fetch(location.href.split("#")[0], { cache: "no-store" })).text();
+    const start = '<script id="payload" type="application/json">', i = page.indexOf(start), j = page.indexOf("</" + "script>", i);
+    if (i < 0 || j < 0) throw new Error("could not read this page");
+    const html = page.slice(0, i + start.length) + payload + page.slice(j);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = "index.html"; a.click();
+    $("cpp").value = $("cpp2").value = "";
+    $("cp-form").hidden = true; $("cp-done").hidden = false; $("cp-go").hidden = true; $("cp-up").href = uploadUrl();
+    store.del(KEY); sess.del(KEY);
+  } catch (err) { $("cp-msg").textContent = "Couldn't make the file: " + err.message; }
+  $("cp-go").disabled = false; $("cp-go").textContent = "Make new locked file";
 };
 
 tryStored();
